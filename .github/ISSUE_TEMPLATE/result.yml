@@ -1,0 +1,42 @@
+name: 分享一组实测
+description: 记录 AI 怎样从现象找到函数。没找到、读得更多或调用次数增加的结果也欢迎。
+title: "【实测】"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        一次尝试也可以提交。比较几种方法时，请按方法分行填写，没测的数字可以留空。
+        提交前请删去密钥、个人信息、私有路径和未公开的代码。
+  - type: textarea
+    id: task
+    attributes:
+      label: 测了哪道题，用了什么方法？
+      description: 可以引用题目的 Issue 编号。有条件的话，注明项目版本、模型以及开始时 AI 已经看过哪些内容。
+      placeholder: 同一道文件名转换题，分别开两个新会话。一次直接搜索源码，一次先读目录索引。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 找对函数了吗？怎么判断的？
+      placeholder: 直接搜索找到两个同名函数。对照调用方，确认是导出模块的那个函数替换了空格。
+    validations:
+      required: true
+  - type: textarea
+    id: calls
+    attributes:
+      label: 实际调用了几次工具？
+      description: 按调用记录逐次计数，包含失败和重试。一次调用读了多个文件也只算一次。请把对话轮数或命令条数另写。
+      placeholder: 直接搜索用了 7 次，其中 1 次失败。先读索引用了 4 次。
+  - type: textarea
+    id: context
+    attributes:
+      label: 读了多少上下文？
+      description: 请注明单位和统计范围，例如工具返回的字符数、读取的源码行数或模型输入的 token 数。估算值请标明。
+      placeholder: 只统计工具返回的文本，直接搜索约 8500 个字符，先读索引约 3200 个字符。
+  - type: textarea
+    id: window
+    attributes:
+      label: 模型和上下文怎么设的？
+      description: 选填。可以写模型、推理档位、窗口上限、压缩阈值，以及压缩后有没有重新查资料。
+      placeholder: 同一个模型跑两次，分别写下累计输入、其中命中缓存的部分、压缩次数和最终有没有做对。

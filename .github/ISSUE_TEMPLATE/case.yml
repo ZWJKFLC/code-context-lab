@@ -1,0 +1,26 @@
+name: 出一道找代码的题
+description: 说说你看到的现象和想找到的代码。也欢迎分享让 AI 找错地方的反例。
+title: "【找代码】"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        只写一道题就能提交。可以不知道答案，也不用贴代码。
+        这里是公开的，请先删去私有仓库地址、密钥和个人信息。
+  - type: textarea
+    id: question
+    attributes:
+      label: 你看到了什么，想找到哪段代码？
+      placeholder: 导出便签时，文件名里的空格变成了下划线。是哪段代码改的？
+    validations:
+      required: true
+  - type: textarea
+    id: clues
+    attributes:
+      label: 有哪些线索可以公开？
+      description: 可以给出公开项目的链接和版本，或说说 AI 找到了哪里、为什么找错了。
+  - type: textarea
+    id: answer
+    attributes:
+      label: 怎样判断找对了？
+      description: 知道答案的话，可以写下文件路径、函数名，或一个能验证答案的操作。

@@ -2,7 +2,7 @@
 
 看 AI 干活的时候，我发现它有时候就改两行代码，光找这两行在哪儿就花了半天。搜一遍，读一大段，没找到，换个词接着搜。后面改代码的时候，前面翻过的东西还跟着。
 
-我就想，**要是随时都能找回来，干嘛一直带着？** 后来我连原先开到 1M 的上下文也试着往回收，有的任务用 150k 就够了。
+我就想，**要是随时都能找回来，干嘛一直带着？** 后来我试着把上下文从 1M 收到 150k，前提是压缩完还能很快找到刚才那段代码。
 
 ## 我怎么改项目
 
@@ -12,9 +12,15 @@
 
 比如「导出后文件名里的空格怎么变成下划线了」。从 [项目入口](cases/notes/src/AGENTS.md) 点到 [导出模块](cases/notes/src/export/INDEX.md)，就能找到 [`normalize_name`](cases/notes/src/export/filename.py)。导入那边也有个同名函数，干的事正好反过来。
 
-## 上下文开多大
+## 窗口收小了，忘了怎么办？
 
-模型名沿用我这边的叫法。这是我自己做项目时的设置，换个项目可能就不一样了。
+还是上面那个例子。压缩前留这么一句就够继续做了。
+
+> 导出文件名里的空格要保留。看 `export/filename.py` 里的 `normalize_name`，别动导入时的同名函数。改完确认导出的是 `My Note.md`。
+
+下轮直接读这个函数。前面搜出来的那一堆代码就可以放掉了。如果压缩完老得从头找，我会先补索引，还是不行就把窗口开大点。
+
+下面是我自己做项目时的设置，模型名沿用我这边的叫法。
 
 | 我用的档位 | 我一般开到 |
 | --- | ---: |
@@ -22,9 +28,9 @@
 | glm5.4 low | 25k–30k |
 | OpenAI 这边常用的模型 | 80k–150k |
 
-OpenAI 这边我用下来整体比较省。看哪个更省，我会看同一件事做完一共用了多少 token，光看窗口大小排不出来。
+OpenAI 这边我用下来整体比较省。我看的是同一件事做完一共用了多少 token。
 
-差几倍是怎么来的？假设后面还要调模型 10 次，每次实际带 60 万 token 就累计 600 万，每次带 10 万就只有 100 万。窗口开到 1M，实际只用了 10 万，照样按 10 万算。缓存、压缩和返工还得另看。
+差几倍是怎么来的？假设都用到窗口的六成，后面再调模型 10 次。1M 那边每次带 60 万，累计 600 万。150k 这边每次带 9 万，累计 90 万。前者是后者的 **6.67 倍**。要是两边实际都只带 9 万，就没差。算钱还得看缓存和返工。
 
 我拿一条长会话做过[压缩阈值回放](observations.md)。同样的任务轨迹，256k 那组累计输入约为 72k 的 **3.03 倍**，但 72k 多压缩了 89 次。
 
@@ -36,4 +42,4 @@ OpenAI 这边我用下来整体比较省。看哪个更省，我会看同一件�
 
 ---
 
-[聊聊你的做法](https://github.com/ZWJKFLC/code-context-lab/discussions) · [出一道题](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=case.yml) · [交一组实测](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=result.yml) · [跑个小例子](cases/notes/README.md) · [原帖](https://www.nodeseek.com/post-1169271-1)
+[聊聊你的做法](https://github.com/ZWJKFLC/code-context-lab/discussions) · [出一道题](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=case.yml) · [交一组实测](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=result.yml) · [跑个小例子](cases/notes/README.md) · [贡献案例](CONTRIBUTING.md) · [原帖](https://www.nodeseek.com/post-1169271-1)

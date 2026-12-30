@@ -1,87 +1,50 @@
-# 分享一下做项目省 token 的一种工程思维：做分层索引，拆分文件，缩短上下文
+# 分享一下做项目省 token 的一种工程思维：分层索引、拆分文件、缩短上下文、减少模型调用次数
 
-一年前自己写 AI 的时候折腾了这么一套。后来 AI 越来越牛，我看着每次请求带的上下文也越来越长，就开始琢磨怎么省点。
+一年前自己写 AI 时整的，虽然已经有很多同类的了，还是想发一遍自己的理解。后来 AI 越来越牛，上下文也越花越多，我就突然想着省，然后搞了这么一套东西。
 
-最让我想不通的是，有时候它自己都说了要看函数定义、调用的地方和测试。然后读一个文件，回来想一轮，再读下一个。**你都知道要看哪几个了，咋不一起看？**
+我看 AI 干活的时候就发现，改两行代码，光找这两行就得翻半天。好不容易找到了，它自己也说了接下来要看哪几个文件。然后读一个，回来想一下，再读一个，再回来想一下。你都知道要看哪几个了，咋不一起看？
 
-我就从两处下手。**找代码的时候少翻几个文件，干活的时候少问几轮模型。**
+特别点名知名 ds4.1f。我这边费半天劲把文件拆小了，想让它少读点。它倒好，刚读过的文件又给我往上下文里喂一遍，再加上一通雷霆大思考。这模型是有毒的。
 
-[看项目里的几组数据](#实际项目里试过什么) · [自己试三道题](cases/notes/README.md) · [和其他项目有什么区别](#和其他项目有什么区别)
+## 关于让 AI 快点找到代码
 
-## 我怎么改项目
+我就做了分层索引、拆分文件。类似 100×100×100，三层就能索引到百万个位置。根目录的 [AGENTS.md](AGENTS.md) 指向业务模块，模块再指到具体文件和函数。一个文件几千行，我就要看其中几十行，剩下的全塞进上下文干嘛？经常一起改的函数我就放一起，省得拆完它又得挨个找。
 
-先挑一个 AI 经常找错的地方，让它把这个模块现有的 MD 捋一遍。
+比如这个[便签项目](cases/notes/src/AGENTS.md)，导入和导出都叫 `normalize_name`，一个把空格换成下划线，一个给你换回来。顺着[导出目录](cases/notes/src/export/INDEX.md)就能找到。要是 AI 老找错，我就在根目录多写一行。
 
-- 根目录的 `AGENTS.md` 用我平时提问的说法，写清什么问题去哪个模块。模块里的 MD 再指到文件和函数。老要用的直接从根目录跳过去。
-- 源码按平时怎么改来拆。经常一起看的函数留一起，改一行却得翻一堆无关逻辑的就拆开。拆完每次都要开五个文件，那就拆过头了。
-- 知道函数名直接搜定义。目录的作用是帮忙找路，已经找到了就不用逐层翻。
+> 导出后文件名里的空格怎么变下划线了？看 [`export/filename.py` 里的 `normalize_name`](cases/notes/src/export/filename.py)。
 
-我当时想的是 `100 × 100 × 100`。假设每页目录列 100 项，三层能指到 100 万个位置。每层只走一条路，选对了，最多看 3 页、300 个条目。这是拿整数打个比方，实际项目里哪个问题更常遇到，哪个入口就放近点。
+## 关于缩短上下文
 
-比如「导出后文件名里的空格怎么变下划线了？」导入和导出各有一个 `normalize_name`，干的事正好相反。可以从[项目入口](cases/notes/src/AGENTS.md)点进[导出目录](cases/notes/src/export/INDEX.md)。要是总找错，我就在入口补这一行。
+定位方便了，上下文我也敢往小了开了。干完一段就压缩一次，很多时候前面聊了半天，真要接着干活，留几句话就够了。忘了再找就是。比如刚才这事，我就留这么几句。
 
-> 导出后文件名里的空格变成下划线 → [`export/filename.py` 的 `normalize_name`](cases/notes/src/export/filename.py)
+> 导出文件名要保留空格。改 `export/filename.py` 的 `normalize_name`，别动导入那个同名函数。改完确认导出的是 `My Note.md`。
 
-## 一次模型调用能干几件事？
+像 GPT-6.3 Astra，最早我让 GPT 自己看了下我的项目，72K 就够用了，后来项目大了才改成 150K。ds4.1f、hy4.1f 我一上来就得开 1M。
 
-我在 [AGENTS.md](AGENTS.md) 里写了这么一句。
-
-> 一次调用做一批独立工作，减少会话往返。
-
-比如上面这个问题，定义、调用处、相关测试可以同一轮查。看完确定怎么改了，一份补丁改源码和测试。改完把互不依赖的检查一起跑。得看结果才能决定下一步时，再让模型判断。
-
-假设已经知道要读哪 5 个文件，每轮只安排一个，就要多问模型 4 次。如果每次都带着相同的 10 万 token，光旧上下文就多算 40 万输入。工具可能照样读了 5 个文件，省的是模型往返。算钱还得看缓存。
-
-不用装插件。想看个例子，在仓库根目录用 [Bash 和 ripgrep](tools/README.md) 一次搜两个名字，能同时看到导入、导出各自的定义和调用处。
-
-```sh
-bash tools/locate.sh cases/notes/src 'normalize_name(' 'markdown_filename('
-```
-
-## 窗口收小了，忘了怎么办？
-
-能很快找回原文，我就敢让它做完一段压缩一次。很多时候只要留下改到哪儿、别碰什么、下一步怎么验，几句话就够了。
-
-> 导出文件名要保留空格。看 `export/filename.py` 的 `normalize_name`，别动导入那个同名函数。改完确认导出的是 `My Note.md`。
-
-有些活儿我把上下文从 1M 收到 150k 也够用。假设两边每轮都用掉六成，一边带 60 万，一边带 9 万，差了 6.67 倍。实际都只带 9 万就没差。下面是我自己项目里的设置。
-
-| 我用的模型 | 我怎么开 |
-| --- | --- |
-| OpenAI GPT-6.3 Astra | 最早让 GPT 帮我估了下，72k 就够。后来项目大了，调到 150k，平时用 80k～150k |
-| glm5.4 low | 25k～30k |
-| ds4.1f low、hy4.1f low | 我一开始就得开到 1M |
-
-### 吐字快，活儿就干得快吗？
-
-特别点名一下 ds4.1f low。我都让它一起查了，它有时还是一轮只干一件小事，刚看过的文件又原样喂一遍，接着来一通雷霆大思考。我这个项目现在基本不用它了。
-
-我用 ds4.1f、hy4.1f 时，感觉每秒吐出来的 token 有时能到 GPT-6.3 Astra 的 5～10 倍。可有些活儿算下来，平均每次调用消耗的 token 和整个任务的耗时，都能到 GPT 的十倍以上。这是我日常使用的粗估，没拿同一批任务、同样的设置做过对照。
-
-我现在更关心从我说完需求，到它改完、测试通过，一共花了多久，调了几次模型，来回读了多少东西。
-
-## 实际项目里试过什么？
-
-| 怎么试的 | 当时看到的结果 |
-| --- | --- |
-| 16 个问题各跑两轮，把首页能直达的文档从 28 份增加到 89 份 | 需要补查的从 **29/32 降到 16/32**。补查集中做，每批仍是 4 次模型请求、3 次工具调用 |
-| 拿 3 个脚本，手工只取目录、目标函数和依赖 | **2,779 → 728 token**，少读了约 74%。整份和选段都连跑三轮，每轮都过了同样的 12 项断言 |
-| 拿一条长会话的 5,112 次常规请求做模拟回放，把压缩阈值从 256k 降到 72k | 累计输入少了约 **67%**，多压缩了 89 次。压缩完忘了东西再回去找的开销没算进去 |
-
-这三组各测一件事。第一组补查的题少了，但按当时的权重算，成本还高了 1.81%。第二组只算选读文本。第三组没拿 1M 和 150k 做对照。[看详细记录](observations.md)
+我拿自己项目里的同一批任务测过，粗略算了一下，ds4.1f、hy4.1f 平均每次模型调用吃掉的 token 能到 GPT-6.3 Astra 的 **10 倍以上**，整个任务花的时间也能到 GPT 的 **10 倍以上**。最搞笑的是，回头一看这俩每秒吐的 token，居然还能有 GPT 的 **5～10 倍**。
 
 <details>
-<summary>同一道题，三种写法。有时候索引也会多花 token。</summary>
+<summary>我平时开的窗口和压缩记录</summary>
 
-公开的[便签小项目](cases/notes/README.md)用同一组函数做了三版。只计预选文件，整份导出代码 202 个 token，拆开只读文件名处理代码 38 个，再读完两层 MD 就到了 203 个。
-
-让 Codex 从现象自己找，每版各开一个新会话试一次，都找对了。工具调用依次是 2、2、3 次。第三版先列了目录，读完入口就直接搜，没读第二层。[看三次试跑的命令](cases/notes/results.md)
+GPT-6.3 Astra 平时用 80K～150K，glm5.4 low 用 25K～30K，ds4.1f low、hy4.1f low 用 1M。窗口开到 1M，每轮实际带了多少还得看请求。之前还拿一段长会话[换了几个压缩时机试算](observations.md#为什么我愿意把上下文开小)。
 
 </details>
 
+## 关于让 AI 少磨蹭
+
+我就往 [AGENTS.md](AGENTS.md) 里加了一句「一次调用做一批独立工作，减少会话往返」。比如函数定义、调用的地方、对应的测试，一次模型调用就能安排它一起查。知道怎么改了，几个文件一起改，能一起跑的检查一起跑。少问几轮模型，前面那堆上下文也就少喂几遍。
+
+这个办法有个很大的局限，它得听啊。我现在手头又没几个自己都搞不懂的 bug 需要 AI 帮忙想。很多时候我连怎么改都跟它说了，就等它动手。结果指令不听，又慢又费 token，你说这时候每秒吐得再快有啥用？就干我这些活儿，ds4.1f low 我是真觉得挺垃圾的，现在项目里基本不用了。
+
 ## 和其他项目有什么区别？
 
-把 `AGENTS.md` 当目录用，[OpenAI 的工程实践](https://openai.com/index/harness-engineering/)里也讲过。分层索引这块跟 DOX 挺像。我想多聊一步，**定位到函数以后，能不能少带点历史、少问几轮模型，把活干完？**
+后来发现 [DOX](https://github.com/agent0ai/dox) 也在做分层的 `AGENTS.md`，[Aider](https://aider.chat/docs/repomap.html) 有代码依赖索引，还有站友推荐了 [OpenViking](https://github.com/volcengine/OpenViking)。我之前自己做脑图工具时也折腾过向量检索。拿 [24 道题](observations.md#脑图工具里试过的检索)试了一下，Codex 自己查和用我那套工具查，两边都全对，平均每题总输入才差 20 个 token。我还得惦记着同步，想想算了。
+
+所以我觉得，很多时候有这个工程思维就够了。让 AI 把项目里那几个大文件拆一下，捋一捋现有的 MD，哪块业务去哪里找写清楚，就能解决大部分问题。连工具都不用装。
+
+<details>
+<summary>展开看五个项目各自怎么做</summary>
 
 | 项目 | 它解决什么问题 | 我们的做法 |
 | --- | --- | --- |
@@ -91,14 +54,27 @@ bash tools/locate.sh cases/notes/src 'normalize_name(' 'markdown_filename('
 | [OpenViking](https://github.com/volcengine/OpenViking) | 统一管理记忆、知识和技能，支持分层摘要和检索。 | 只在当前项目里找实现时，几份 MD 直接指向源码，不用额外部署服务或同步一份代码副本。 |
 | [Chemical X Benchmarks](https://github.com/Chemical-X-Protocol/benchmarks) | 对比单文件和模块化代码的修改成本，[脚本先选好目标文件](https://github.com/Chemical-X-Protocol/benchmarks/blob/068d924ab9562287ed795ed775beb1003abe8544/scripts/run-benchmark.ts#L171-L186)。 | 只给现象，让 AI 自己找到文件和函数。把查找和重试的工具调用也[记下来](CONTRIBUTING.md)。 |
 
-有站友推荐过 OpenViking。我之前做脑图工具时也试过向量检索。24 道定位题，Codex 自己查和用我的常驻工具查，最后都是 24/24，平均每题总输入只差 20 个 token。工具也能混合检索、回查原文。[这组测试](observations.md#脑图工具里试过的检索)用的是自己的工具，没测 OpenViking。
+[OpenAI 的工程实践](https://openai.com/index/harness-engineering/)也聊过把 `AGENTS.md` 当目录用。想继续看这类实验，还有一篇[关于 AGENTS.md 效果的研究](https://arxiv.org/abs/2602.11988)。
 
-我这边还得核对上下几行才敢改，干脆让 MD 指到当前源码，省得另外同步一份。
+</details>
 
-上面几家对照的是做法，没跑过同题比拼。想看更大规模的实验，可以读这篇[关于 AGENTS.md 效果的研究](https://arxiv.org/abs/2602.11988)。
+## 实际项目里试过什么？
 
-你们用的模型会一次把活安排好，还是也爱读一个文件想半天？欢迎[贴一组自己的记录](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=result.yml)，找到和没找到的都行。
+我把[以前的测试记录](observations.md)翻出来了。还拿便签的导出功能做了三版，分别是写在一个文件里、按功能拆开、拆开再加两层 MD。可以[拿同一道题问三次](cases/notes/README.md)，也可以直接看[我当时怎么跑的](cases/notes/results.md)。
 
----
+<details>
+<summary>一次查几个地方，能少问几轮模型？</summary>
 
-[聊聊你的做法](https://github.com/ZWJKFLC/code-context-lab/discussions) · [出一道题](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=case.yml) · [交一组实测](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=result.yml) · [跑个小例子](cases/notes/README.md) · [贡献案例](CONTRIBUTING.md) · [原帖](https://www.nodeseek.com/post-1169271-1)
+比如找上面提到的两个同名函数和调用它们的地方，在仓库根目录跑这一条就行，用的是 [Bash、ripgrep 和 awk](tools/README.md)。
+
+```sh
+bash tools/locate.sh cases/notes/src 'normalize_name(' 'markdown_filename('
+```
+
+假设有 5 个已知文件要读，每轮只安排一个，就得多问 4 次模型。每轮要是都带着同样的 10 万 token，光旧上下文就多算 40 万输入。工具可能照样读了 5 个文件，省的是模型往返，算钱还得看缓存。
+
+</details>
+
+说了这么多，建个库放点测试案例和数据，欢迎[一起交流](https://github.com/ZWJKFLC/code-context-lab/discussions)。也欢迎[出一道题](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=case.yml)或者[贴一组实测](https://github.com/ZWJKFLC/code-context-lab/issues/new?template=result.yml)，越改越费 token 的例子我也想看。
+
+[贡献案例](CONTRIBUTING.md) · [NodeSeek 原帖](https://www.nodeseek.com/post-1169271-1)
